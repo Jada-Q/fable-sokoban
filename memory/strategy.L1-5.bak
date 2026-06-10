@@ -1,0 +1,13 @@
+# Sokoban Strategy Notes (5/5 CLEARED twice, same step counts)
+
+**Confirmed optimal-enough pars:** L1=1, L2=2, L3=3, L4=6, L5=18. Second run matched exactly — these are reliable, likely near-minimal. Execute, don't explore.
+
+- **L1–L3**: box already aligned and adjacent to goal. Walk into it 1/2/3 times. Zero thought required.
+- **L4 (6 steps)**: confirmed twice — one short push sequence with a single turn. Verify box/goal row-col alignment on the first screenshot, then push straight through.
+- **L5 (18 steps)**: the only planning level. Map all box→goal pairings before move 1; order pushes so earlier boxes never sit in later corridors. 18 steps reproduced twice — treat as the known-good line; only deviate if you spot a guaranteed shortcut on the grid, never mid-execution.
+- **Working rules (keep):**
+  - Read the full grid first; check alignment before any move.
+  - Never push into walls/corners unless the goal is there.
+  - Push in straight lines; each walk-around reposition costs 2–4 steps.
+- **Avoid:** any exploratory move on L1–L4 (pars are tight); on L5, never push a box past its goal row/col — recovery is what blows the step count.
+- **Meta:** these levels don't change between runs. Trust the notes over re-deriving; first-move hesitation is the only remaining waste.
