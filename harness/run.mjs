@@ -17,12 +17,18 @@ const ROOT = path.resolve(__dirname, "..");
 const GAME_URL = "file://" + path.join(ROOT, "game", "index.html");
 const MEMORY_FILE = path.join(ROOT, "memory", "strategy.md");
 const MODEL = "claude-fable-5";
-const MAX_STEPS = 40;
+// Step cap = ~2x the hardest optimal (76) so a non-optimal-but-progressing
+// agent can still finish, while a stuck agent terminates in bounded time.
+const MAX_STEPS = 150;
 
 const args = process.argv.slice(2);
 const useMemory = args.includes("--memory");
 const levels = args.includes("--all")
   ? [1, 2, 3, 4, 5]
+  : args.includes("--hard")
+  ? [6, 7, 8, 9, 10]
+  : parseInt(args[args.indexOf("--level") + 1] || "1", 10) <= 0
+  ? [1]
   : [parseInt(args[args.indexOf("--level") + 1] || "1", 10)];
 
 function callClaude(prompt) {
