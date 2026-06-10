@@ -7,7 +7,7 @@
 // Each step is a stateless `claude -p` call: the model sees ONLY the current
 // screenshot, a short in-episode action history, and (if --memory) strategy.md.
 import puppeteer from "puppeteer-core";
-import { execFile } from "node:child_process";
+import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync, appendFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,20 +27,23 @@ const levels = args.includes("--all")
 
 function callClaude(prompt) {
   return new Promise((resolve, reject) => {
-    execFile(
+    // stdin ignored — otherwise claude -p waits 3s for piped input on every call
+    const child = spawn(
       "claude",
       ["-p", "--model", MODEL, "--allowedTools", "Read", "--output-format", "json", prompt],
-      { timeout: 180_000, maxBuffer: 10 * 1024 * 1024 },
-      (err, stdout) => {
-        if (err && !stdout) return reject(err);
-        try {
-          const lines = stdout.trim().split("\n");
-          resolve(JSON.parse(lines[lines.length - 1]));
-        } catch (e) {
-          reject(new Error("Unparseable CLI output: " + stdout.slice(0, 300)));
-        }
-      }
+      { stdio: ["ignore", "pipe", "pipe"], timeout: 180_000 }
     );
+    let stdout = "";
+    child.stdout.on("data", (d) => (stdout += d));
+    child.on("error", reject);
+    child.on("close", () => {
+      try {
+        const lines = stdout.trim().split("\n");
+        resolve(JSON.parse(lines[lines.length - 1]));
+      } catch (e) {
+        reject(new Error("Unparseable CLI output: " + stdout.slice(0, 300)));
+      }
+    });
   });
 }
 
