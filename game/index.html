@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Sokoban Lab</title>
+<style>
+  body { margin: 0; background: #1a1a1f; display: flex; flex-direction: column;
+         align-items: center; font-family: ui-monospace, Menlo, monospace; }
+  #hud { color: #e8e8e8; font-size: 22px; padding: 14px 0 10px; letter-spacing: 1px; }
+  canvas { image-rendering: pixelated; }
+  #banner { color: #4ade80; font-size: 34px; font-weight: 700; padding: 12px;
+            letter-spacing: 4px; visibility: hidden; }
+</style>
+</head>
+<body>
+<div id="hud"></div>
+<canvas id="c"></canvas>
+<div id="banner">LEVEL CLEAR</div>
+<script src="levels.js"></script>
+<script>
+const CELL = 64;
+const params = new URLSearchParams(location.search);
+const levelIdx = Math.min(Math.max(parseInt(params.get("level") || "1", 10) - 1, 0), LEVELS.length - 1);
+
+// Parse level into static (walls/targets) + dynamic (player/boxes) state
+let walls = new Set(), targets = new Set(), boxes = new Set(), player = null;
+const rows = LEVELS[levelIdx];
+const H = rows.length, W = Math.max(...rows.map(r => r.length));
+rows.forEach((row, y) => {
+  for (let x = 0; x < row.length; x++) {
+    const ch = row[x], key = x + "," + y;
+    if (ch === "#") walls.add(key);
+    if (ch === "." || ch === "*" || ch === "+") targets.add(key);
+    if (ch === "$" || ch === "*") boxes.add(key);
+    if (ch === "@" || ch === "+") player = { x, y };
+  }
+});
+
+let steps = 0, won = false;
+const cv = document.getElementById("c");
+cv.width = W * CELL; cv.height = H * CELL;
+const ctx = cv.getContext("2d");
+
+function draw() {
+  ctx.fillStyle = "#26262e";
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const key = x + "," + y, px = x * CELL, py = y * CELL;
+    if (walls.has(key)) {
+      ctx.fillStyle = "#52525e";
+      ctx.fillRect(px, py, CELL, CELL);
+      ctx.fillStyle = "#43434d";
+      ctx.fillRect(px + 4, py + 4, CELL - 8, CELL - 8);
+      continue;
+    }
+    ctx.fillStyle = "#15151a";
+    ctx.fillRect(px + 1, py + 1, CELL - 2, CELL - 2);
+    if (targets.has(key)) {
+      ctx.strokeStyle = "#4ade80"; ctx.lineWidth = 4;
+      ctx.strokeRect(px + 18, py + 18, CELL - 36, CELL - 36);
+    }
+    if (boxes.has(key)) {
+      ctx.fillStyle = targets.has(key) ? "#4ade80" : "#f59e0b";
+      ctx.fillRect(px + 8, py + 8, CELL - 16, CELL - 16);
+      ctx.fillStyle = "rgba(0,0,0,.25)";
+      ctx.fillRect(px + 14, py + 14, CELL - 28, CELL - 28);
+    }
+  }
+  // player: blue circle
+  ctx.fillStyle = "#60a5fa";
+  ctx.beginPath();
+  ctx.arc(player.x * CELL + CELL / 2, player.y * CELL + CELL / 2, CELL / 2 - 12, 0, Math.PI * 2);
+  ctx.fill();
+  document.getElementById("hud").textContent =
+    `LEVEL ${levelIdx + 1}/${LEVELS.length}   STEPS ${steps}` + (won ? "   ✓ CLEAR" : "");
+  document.getElementById("banner").style.visibility = won ? "visible" : "hidden";
+}
+
+const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+
+function move(dir) {
+  if (won || !DIRS[dir]) return;
+  const [dx, dy] = DIRS[dir];
+  const nx = player.x + dx, ny = player.y + dy;
+  const nKey = nx + "," + ny;
+  if (walls.has(nKey)) return;
+  if (boxes.has(nKey)) {
+    const bx = nx + dx, by = ny + dy, bKey = bx + "," + by;
+    if (walls.has(bKey) || boxes.has(bKey)) return;
+    boxes.delete(nKey); boxes.add(bKey);
+  }
+  player = { x: nx, y: ny };
+  steps++;
+  won = [...boxes].every(b => targets.has(b));
+  draw();
+}
+
+window.addEventListener("keydown", (e) => {
+  const map = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
+  if (map[e.key]) { e.preventDefault(); move(map[e.key]); }
+});
+
+// Harness API: read state + inject moves without keyboard
+window.__move = move;
+Object.defineProperty(window, "__state", {
+  get: () => ({ level: levelIdx + 1, steps, won,
+                player, boxes: [...boxes], targets: [...targets] }),
+});
+
+draw();
+</script>
+</body>
+</html>
